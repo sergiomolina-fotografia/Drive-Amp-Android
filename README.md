@@ -6,6 +6,13 @@ Permite buscar, explorar y reproducir música en streaming directamente desde **
 
 ---
 
+## 📥 Descarga del APK
+Podés descargar la aplicación directamente desde este repositorio para instalarla en tu teléfono:
+- 📲 **[Descargar DriveAmp.apk](apk/DriveAmp.apk)** *(Versión lista para instalar)*
+- 🔗 *Enlace directo:* [Descargar DriveAmp.apk desde GitHub](https://github.com/sergiomolina-fotografia/Drive-Amp/raw/main/apk/DriveAmp.apk)
+
+---
+
 ## 🚀 Características Principales
 
 1. **Estética Clásica Winamp (`DRIVE-AMP` Skin en Jetpack Compose):**
@@ -32,6 +39,7 @@ Permite buscar, explorar y reproducir música en streaming directamente desde **
 5. **Integración Completa con Android Auto y Widget:**
    - Implementado con **Jetpack Media3 (`MediaLibraryService` + `ExoPlayer`)**.
    - Exploración de `Lista de reproducción`, `Favoritos ★` y `Listas guardadas` desde la pantalla del auto y control desde el volante (**Siguiente**, **Anterior**, **Play/Pause**).
+   - **Reanudación Inteligente en Estéreo/Auto:** Al apagar el estéreo del vehículo, apagar el auto o desconectar el Bluetooth, guarda en tiempo real la carpeta/lista activa, la pista y el segundo exacto donde quedó, reanudando la reproducción en el mismo punto al volver a conectar sin saltar de carpeta erróneamente.
    - **Widget Retro en Pantalla de Inicio** construido con Jetpack Glance.
 
 ---
