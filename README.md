@@ -9,7 +9,7 @@ Permite buscar, explorar y reproducir música en streaming directamente desde **
 ## 📥 Descarga del APK
 Podés descargar la aplicación directamente desde este repositorio para instalarla en tu teléfono:
 - 📲 **[Descargar DriveAmp.apk](apk/DriveAmp.apk)** *(Versión lista para instalar)*
-- 🔗 *Enlace directo:* [Descargar DriveAmp.apk desde GitHub](https://github.com/sergiomolina-fotografia/Drive-Amp/raw/main/apk/DriveAmp.apk)
+- 🔗 *Enlace directo:* [Descargar DriveAmp.apk desde GitHub](https://github.com/sergiomolina-fotografia/Drive-Amp-Android/raw/main/apk/DriveAmp.apk)
 
 ---
 
