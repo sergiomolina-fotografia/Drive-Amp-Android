@@ -355,4 +355,34 @@ object PlaylistRepository {
         }
         else -> getMediaItems(context)
     }
+
+    /** Busca pistas por título en la playlist actual, Favoritos y listas guardadas para Android Auto. */
+    fun searchMediaItems(context: Context, query: String): List<MediaItem> {
+        val q = query.trim().lowercase()
+        if (q.isBlank()) return emptyList()
+        val seenUris = HashSet<String>()
+        val results = mutableListOf<MediaItem>()
+
+        fun collect(items: List<MediaItem>) {
+            for (item in items) {
+                val title = item.mediaMetadata.title?.toString().orEmpty()
+                val uri = item.localConfiguration?.uri?.toString() ?: item.mediaId
+                if (title.lowercase().contains(q) && seenUris.add(uri)) {
+                    results.add(item)
+                }
+            }
+        }
+
+        collect(getMediaItems(context))
+        collect(getFavoriteMediaItems(context))
+        for (list in getSavedLists(context)) {
+            if (list.name.lowercase().contains(q)) {
+                collect(getSavedListMediaItems(context, list.id))
+            } else {
+                val matching = toMediaItems(list.tracks) { i, _ -> "$LIST_ITEM_PREFIX${list.id}:$i" }
+                collect(matching)
+            }
+        }
+        return results
+    }
 }

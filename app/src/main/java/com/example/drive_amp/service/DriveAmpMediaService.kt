@@ -14,11 +14,15 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -30,6 +34,8 @@ import com.example.drive_amp.widget.WidgetUpdater
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 
 @OptIn(UnstableApi::class)
 class DriveAmpMediaService : MediaLibraryService() {
@@ -81,12 +87,10 @@ class DriveAmpMediaService : MediaLibraryService() {
         val resumption = PlaylistRepository.getPlaybackResumptionData(this)
         if (resumption.mediaItems.isEmpty()) return false
         isRestoringState = true
-        try {
-            player.setMediaItems(resumption.mediaItems, resumption.startIndex, resumption.startPositionMs)
-            player.prepare()
-        } finally {
-            isRestoringState = false
-        }
+        player.setMediaItems(resumption.mediaItems, resumption.startIndex, resumption.startPositionMs)
+        player.prepare()
+        // Limpiar el flag en el siguiente ciclo del Looper para cubrir callbacks asíncronos de Media3
+        positionSaveHandler.post { isRestoringState = false }
         return true
     }
 
@@ -145,7 +149,7 @@ class DriveAmpMediaService : MediaLibraryService() {
             val idx = queue.indexOfFirst { it.mediaId == id }
             if (idx >= 0) {
                 val resumePos = when {
-                    startPositionMs != C.TIME_UNSET && startPositionMs > 0L -> startPositionMs
+                    startPositionMs != C.TIME_UNSET -> startPositionMs
                     id == lastSavedId -> lastSavedPos
                     else -> 0L
                 }
@@ -155,7 +159,7 @@ class DriveAmpMediaService : MediaLibraryService() {
                     uri = queue[idx].localConfiguration?.uri?.toString(),
                     index = idx,
                     positionMs = resumePos,
-                    commit = true
+                    commit = false
                 )
                 return MediaSession.MediaItemsWithStartPosition(queue, idx, resumePos)
             }
@@ -165,7 +169,7 @@ class DriveAmpMediaService : MediaLibraryService() {
             else startIndex.coerceIn(0, (resolved.size - 1).coerceAtLeast(0))
         val targetItem = resolved.getOrNull(start)
         val resumePos = when {
-            startPositionMs != C.TIME_UNSET && startPositionMs > 0L -> startPositionMs
+            startPositionMs != C.TIME_UNSET -> startPositionMs
             targetItem != null && targetItem.mediaId == lastSavedId -> lastSavedPos
             else -> 0L
         }
@@ -176,7 +180,7 @@ class DriveAmpMediaService : MediaLibraryService() {
                 uri = targetItem.localConfiguration?.uri?.toString(),
                 index = start,
                 positionMs = resumePos,
-                commit = true
+                commit = false
             )
         }
         return MediaSession.MediaItemsWithStartPosition(resolved, start, resumePos)
@@ -198,10 +202,9 @@ class DriveAmpMediaService : MediaLibraryService() {
                     uri = first.localConfiguration?.uri?.toString(),
                     index = 0,
                     positionMs = 0L,
-                    commit = true
+                    commit = false
                 )
             }
-            player.stop()
             player.setMediaItems(newItems, 0, 0L)
             player.prepare()
             player.play()
@@ -258,9 +261,34 @@ class DriveAmpMediaService : MediaLibraryService() {
             }
         }
 
+        val okHttpClient = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+
+        val dataSourceFactory = DefaultDataSource.Factory(
+            this,
+            OkHttpDataSource.Factory(okHttpClient)
+                .setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+        )
+
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                15_000,  // minBufferMs
+                120_000, // maxBufferMs (ideal para cortes breves en ruta)
+                1_500,   // bufferForPlaybackMs
+                3_000    // bufferForPlaybackAfterRebufferMs
+            )
+            .build()
+
         player = ExoPlayer.Builder(this, renderersFactory)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         // REPEAT_MODE_OFF para detectar el fin de la lista actual, limpiarla y saltar a la siguiente lista guardada
         player.repeatMode = Player.REPEAT_MODE_OFF
@@ -281,7 +309,7 @@ class DriveAmpMediaService : MediaLibraryService() {
                     uri = mediaItem.localConfiguration?.uri?.toString(),
                     index = player.currentMediaItemIndex.coerceAtLeast(0),
                     positionMs = posToSave,
-                    commit = !isSameTrack
+                    commit = false
                 )
             }
 
@@ -305,15 +333,15 @@ class DriveAmpMediaService : MediaLibraryService() {
                     consecutiveErrors = 0
                     positionSaveHandler.postDelayed(positionSaveRunnable, 2000L)
                 } else {
-                    // Al pausarse (ej. al apagar el estéreo del auto), guarda de inmediato carpeta, pista y segundo
-                    saveCurrentPlayerState(commit = true)
+                    // Al pausarse (ej. al apagar el estéreo del auto), guarda carpeta, pista y segundo sin bloquear el Main Thread
+                    saveCurrentPlayerState(commit = false)
                 }
             }
 
             // Si ocurre un error de red al apagar/encender el auto, guarda la posición actual
             // y NUNCA salta a la siguiente carpeta por error
             override fun onPlayerError(error: PlaybackException) {
-                saveCurrentPlayerState(commit = true)
+                saveCurrentPlayerState(commit = false)
                 consecutiveErrors++
                 if (player.currentPosition > 0L) {
                     // Estaba reproduciendo esta pista: conservamos la pista y posición para reintentar al dar Play
@@ -421,12 +449,42 @@ class DriveAmpMediaService : MediaLibraryService() {
                 controller: MediaSession.ControllerInfo
             ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
                 val resumption = PlaylistRepository.getPlaybackResumptionData(this@DriveAmpMediaService)
+                if (resumption.mediaItems.isEmpty()) {
+                    return Futures.immediateFailedFuture(UnsupportedOperationException("No saved queue"))
+                }
                 return Futures.immediateFuture(
                     MediaSession.MediaItemsWithStartPosition(
                         resumption.mediaItems,
                         resumption.startIndex,
                         resumption.startPositionMs
                     )
+                )
+            }
+
+            override fun onSearch(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                query: String,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<Void>> {
+                val count = PlaylistRepository.searchMediaItems(this@DriveAmpMediaService, query).size
+                session.notifySearchResultChanged(browser, query, count, params)
+                return Futures.immediateFuture(LibraryResult.ofVoid(params))
+            }
+
+            override fun onGetSearchResult(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                query: String,
+                page: Int,
+                pageSize: Int,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+                val items = PlaylistRepository.searchMediaItems(this@DriveAmpMediaService, query)
+                val from = (page.toLong() * pageSize).coerceIn(0L, items.size.toLong()).toInt()
+                val to = (from.toLong() + pageSize).coerceIn(0L, items.size.toLong()).toInt()
+                return Futures.immediateFuture(
+                    LibraryResult.ofItemList(ImmutableList.copyOf(items.subList(from, to)), params)
                 )
             }
         }

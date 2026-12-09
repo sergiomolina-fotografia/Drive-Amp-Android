@@ -29,7 +29,7 @@ Podés descargar la aplicación directamente desde este repositorio para instala
 3. **Motor Autónomo de Google Drive Público y Fuentes de Red:**
    - **`BUSCAR DRIVE 🔍`:** Busca carpetas públicas de música en Google Drive directamente desde el dispositivo, inspecciona sus títulos reales y permite navegar subcarpetas (`📂 ABRIR`), cargar pistas (`+ CARGAR`) o guardarlas en Favoritos (`★`).
    - **`ABRIR DRIVE ✔`:** Resuelve enlaces públicos de archivos o carpetas de Google Drive (`embeddedfolderview`) y reproduce mediante streaming directo.
-   - **`ABRIR RED 🔗`:** Reproducción de enlaces directos HTTP/HTTPS (MP3, FLAC, OGG, WAV, M4A), servidores multimedia (NAS, Jellyfin, Navidrome) o radios online.
+   - **`ABRIR RED 🔗`:** Reproducción de enlaces directos HTTP/HTTPS (MP3, FLAC, OGG, WAV, M4A), streams HLS (`.m3u8`), servidores multimedia (NAS, Jellyfin, Navidrome) o radios online.
    - **Audio Local / Offline:** Carga de archivos sueltos (`+ ARCHIVOS`), carpetas completas (`+ CARPETA`) y escaneo automático de subcarpetas musicales a Favoritos (`ESCANEAR 📂★`).
 
 4. **Listas Guardadas, Favoritos Permanentes y Avance Continuo:**
@@ -37,7 +37,7 @@ Podés descargar la aplicación directamente desde este repositorio para instala
    - **Reproducción Continua entre Listas:** Al finalizar la última canción de una lista activa, limpia la cola y continúa automáticamente con la siguiente lista guardada en Favoritos.
 
 5. **Integración Completa con Android Auto y Widget:**
-   - Implementado con **Jetpack Media3 (`MediaLibraryService` + `ExoPlayer`)**.
+   - Implementado con **Jetpack Media3 (`MediaLibraryService` + `ExoPlayer` + `OkHttpDataSource` + `WAKE_MODE_NETWORK`)** con soporte para búsqueda por voz y en pantalla del auto.
    - Exploración de `Lista de reproducción`, `Favoritos ★` y `Listas guardadas` desde la pantalla del auto y control desde el volante (**Siguiente**, **Anterior**, **Play/Pause**).
    - **Reanudación Inteligente en Estéreo/Auto:** Al apagar el estéreo del vehículo, apagar el auto o desconectar el Bluetooth, guarda en tiempo real la carpeta/lista activa, la pista y el segundo exacto donde quedó, reanudando la reproducción en el mismo punto al volver a conectar sin saltar de carpeta erróneamente.
    - **Widget Retro en Pantalla de Inicio** construido con Jetpack Glance.
