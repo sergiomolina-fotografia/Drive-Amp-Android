@@ -307,7 +307,7 @@ object PlaylistRepository {
      * track.id (así la app, el auto y el widget identifican la misma pista).
      */
     fun toMediaItems(tracks: List<Track>, idOf: (Int, Track) -> String = { _, t -> t.id }): List<MediaItem> {
-        val defaultArtUri = Uri.parse("android.resource://com.example.drive_amp/drawable/default_album_art")
+        val defaultArtUri = Uri.parse("android.resource://com.sergiomolina.driveamp/drawable/default_album_art")
         return tracks.mapIndexed { i, track ->
             MediaItem.Builder()
                 .setMediaId(idOf(i, track))
