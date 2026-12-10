@@ -10,7 +10,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.drive_amp"
+        applicationId = "com.sergiomolina.driveamp"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
